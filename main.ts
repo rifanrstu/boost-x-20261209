@@ -1,28 +1,28 @@
-// A working entry for a make.fun boost-posts bounty (Node 22, standard library only): it copies POSTS.json from the
-// repository root to /output/POSTS.json and exits 0, which is all the program has to do. The entry is the posts
-// themselves: posts of your own on X, all from one account, each quoting or replying directly to a different one of
-// make.fun's newest posts on x.com/makefunai, make.fun or @makefunai and your play code in each one's own words; the
-// house reads POSTS.json from the repository, and their reposts, quotes and likes from X. Nothing this program writes is scored.
-//
-// Outside the grader's container, MAKEFUN_BOT_DIR and MAKEFUN_OUTPUT_DIR stand in for /bot and /output:
-//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+// Entry program for the 9 December 2026 edition of the make.fun
+// boost-posts bounty. The real entry lives on X: four quote posts from
+// @_perunggu, each answering a different @makefunai post. This program
+// only has to place an exact copy of POSTS.json into the output folder,
+// and it must produce the very same bytes on every run.
 
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from "node:fs";
+import { cp, mkdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? SCRIPT_DIR;
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-// Anchor the source to this script's own directory whenever the configured
-// bot directory does not actually hold POSTS.json, so the copy never depends
-// on the caller's working directory.
-const SOURCE_DIR = existsSync(join(BOT_DIR, 'POSTS.json')) ? BOT_DIR : SCRIPT_DIR;
+const homeDir = import.meta.dirname;
+let sourcePath = resolve(homeDir, "POSTS.json");
+const botDir = process.env.MAKEFUN_BOT_DIR;
+if (botDir && existsSync(resolve(botDir, "POSTS.json"))) {
+  sourcePath = resolve(botDir, "POSTS.json");
+}
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const targetPath = resolve(outDir, "POSTS.json");
+await mkdir(outDir, { recursive: true });
+await cp(sourcePath, targetPath);
 
-mkdirSync(OUTPUT_DIR, { recursive: true });
-try {
-  copyFileSync(join(SOURCE_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
-} catch (err) {
-  console.error(`POSTS.json could not be copied from ${SOURCE_DIR}: ${(err as Error).message}`);
+// Read both files back and compare them byte for byte, so a silent
+// short copy can never slip through as a successful run.
+const [wanted, written] = await Promise.all([readFile(sourcePath), readFile(targetPath)]);
+if (!wanted.equals(written)) {
+  console.error("copied POSTS.json does not match the repository file");
   process.exit(1);
 }
